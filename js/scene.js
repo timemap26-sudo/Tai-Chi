@@ -205,14 +205,6 @@ export class Scene {
     this.fx.push({ ring: 1, x, y, r: s * 0.1, s, life: 1, col });
   }
   word(text, x, y, col = '#1c2624', size = 1) { this.fx.push({ text, x, y, life: 1, col, size }); }
-  bubble(text, x, y, left, k) {                  // 嗆聲對話框，k = 0..1 出現進度
-    const g = this.g, fs = Math.max(17, Math.min(this.w, this.h) * 0.034); g.font = `600 ${fs}px -apple-system, "PingFang TC", "Noto Sans TC", sans-serif`;
-    const tw = g.measureText(text).width, pw = tw + fs * 1.5, ph = fs * 2.1, m = 12;
-    const bx = Math.max(m, Math.min(this.w - pw - m, left ? x - pw * 0.82 : x - pw * 0.18)), by = Math.max(110, y - ph) + (1 - Math.min(1, k)) * 12;
-    g.globalAlpha = Math.min(1, k); g.fillStyle = '#1c2624'; g.beginPath(); g.rect(bx, by, pw, ph);
-    const tx = Math.max(bx + fs, Math.min(bx + pw - fs, x)); g.moveTo(tx - fs * 0.45, by + ph - 1); g.lineTo(tx + fs * 0.45, by + ph - 1); g.lineTo(x, by + ph + fs * 0.75); g.closePath(); g.fill();
-    g.fillStyle = '#f4f6f1'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, bx + fs * 0.75, by + ph / 2 + 1); g.globalAlpha = 1;
-  }
   // 對打的「勁」：飛向對手的墨環
   bolt(a, b, q, kind) {
     const g = this.g, x = lerp(a.x, b.x, q), y = lerp(a.y, b.y, q) - Math.sin(q * Math.PI) * 0.06 * a.s, r = (kind === 'double' ? 0.19 : 0.13) * a.s;

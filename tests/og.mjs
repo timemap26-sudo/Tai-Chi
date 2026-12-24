@@ -1,4 +1,4 @@
-// 產生 share/og.jpg（FB 預覽圖）。先在專案根目錄開靜態伺服器，再執行：node tests/og.mjs http://localhost:8123
+// 產生 share/og-2.jpg（FB 預覽圖）。先在專案根目錄開靜態伺服器，再執行：node tests/og.mjs http://localhost:8123
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 });
@@ -17,6 +17,5 @@ await p.evaluate(async () => {
   const m = { x: (a.hands.x + w.chest.x) / 2, y: a.hands.y };
   s.burst(m.x, m.y, 330, '181,56,42', 46); s.burst(m.x, m.y, 250, '20,30,28', 30); const cv = s.g; s.g = document.createElement('canvas').getContext('2d'); for (let i = 0; i < 22; i++) { s.fx.forEach(f => { f.life = f.ring ? 0.62 : 0.85; }); s.end(0.03); } s.g = cv; s.end(0.001);
   s.word('發', m.x + 6, m.y - 150, '#b5382a', 1.75); s.fx = s.fx.filter(f => f.text); s.fx[0].life = 0.88; s.end(0.001);
-  s.bubble('風大喔，你自己倒的', a.head.x - 10, a.head.y - 62, true, 1); s.bubble('我是在讓你！', w.head.x + 14, w.head.y - 62, false, 1);
 });
-await p.waitForTimeout(300); await p.screenshot({ path: 'share/og.jpg', type: 'jpeg', quality: 88 }); await b.close();
+await p.waitForTimeout(300); await p.screenshot({ path: 'share/og-2.jpg', type: 'jpeg', quality: 88 }); await b.close();
