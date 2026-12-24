@@ -11,14 +11,17 @@ export class Fighter {
   mark(s, t) { this.state = s; this.stateT = t; }
 }
 
-export const WORD = { hua: '化', ding: '頂', fa: '發', diu: '丟', peng: '掤', jie: '借' };
+export const WORD = { hua: '閃掉', ding: '頂住', fa: '推中', diu: '手掉了', peng: '擋住', jie: '借力' };
+
+// 有沒有把力卸掉：手往回收、剛收回來、或轉腰
+export const softness = f => f.drop > 0.28 || f.turn > 0.45 ? 1 : 0;
 
 // 推手：S 自己、O 對手。回傳要顯示的事件。
 export function pushStep(S, O, t, dt) {
   const s = S.f, o = O.f, ev = [];
-  const oPush = o.up ? Math.max(0, o.v - 0.45) : 0;
-  const sPush = s.up ? Math.max(0, s.v - 0.45) : 0;
-  const soft = Math.max(clamp((-s.v - 0.15) / 0.7), clamp((Math.abs(s.yawV) - 0.25) / 0.8));
+  const oPush = o.push;
+  const sPush = s.push;
+  const soft = softness(s);
   const root = 1 - 0.35 * s.sink;
   if (oPush > 0) {
     let k;
@@ -26,15 +29,16 @@ export function pushStep(S, O, t, dt) {
     else if (sPush > 0.1) { k = 0.32 * o.v / (o.v + s.v) * 2; ev.push('ding'); }  // 力碰力，兩人都失重心
     else if (soft > 0.35) { k = 0.03; S.borrow = Math.min(1, S.borrow + dt * 3.2); if (S.borrow > 0.25) ev.push('hua'); }
     else { k = 0.55; }
-    const hit = Math.min(oPush, 2.4) * k * root * (1 + 1.4 * O.borrow) * dt;
+    const hit = Math.min(oPush, 2.4) * k * root * (1 + 1.4 * O.borrow) * 1.5 * dt;
     S.bal -= hit; S.back = Math.min(1, S.back + hit * 2.5);
     if (hit / dt > 0.55 && ev.length === 0) ev.push('fa');
   } else {
     S.bal += dt * (s.up ? 0.035 + 0.05 * s.sink : 0) * (S.bal < 1 ? 1 : 0);
   }
   if (sPush > 0) {                                                     // 自己推出去卻被化掉：前傾失勢
-    const oSoft = Math.max(clamp((-o.v - 0.15) / 0.7), clamp((Math.abs(o.yawV) - 0.25) / 0.8));
-    if (oSoft > 0.35) { S.bal -= Math.min(sPush, 2) * 0.24 * (0.4 + s.e) * dt; S.tip = Math.min(1, S.tip + dt * 3); }
+    const oSoft = softness(o);
+    if (oSoft > 0.35) { S.bal = Math.max(Math.min(S.bal, 0.3), S.bal - Math.min(sPush, 2) * 0.24 * (0.4 + s.e) * dt);   // 自己落空只會站不穩，不會直接出圈
+      S.tip = Math.min(1, S.tip + dt * 3); }
     S.borrow = Math.max(0, S.borrow - dt * 1.4);
   } else S.borrow = Math.max(0, S.borrow - dt * 0.28);
   S.back = Math.max(0, S.back - dt * 1.1); S.tip = Math.max(0, S.tip - dt * 1.5);
@@ -53,8 +57,9 @@ export function detectAttack(S, t, dt) {
   S.cool = Math.max(0, S.cool - dt);
   const flow = f.speed > 0.12 && f.speed < 1.1;
   S.qi = clamp(S.qi + dt * (flow ? 0.2 : f.speed > 2.2 ? -0.15 : 0.05));  // 慢而不停 → 蓄勁
-  const out = h => { const e = f['e' + h], v = f['v' + h]; return v > 1.5 && e > 0.66 && b.minE(h, t, 550) < 0.45; };
-  const L = f.up && out('L'), R = f.up && out('R');
+  // 出掌：半秒內伸出一大段，而且連續 60ms 都成立才算
+  const out = h => { const e = f['e' + h], v = f['v' + h], k = 'hit' + h, c = v > 1.3 && e > 0.62 && e - b.minE(h, t, 550) > 0.45 && b.rose(h, t) < 0.18; S[k] = c ? (S[k] || 0) + dt : 0; return S[k] > 0.06; };
+  const L = f.held && out('L'), R = f.held && out('R');
   if (S.cool > 0) { S.pend = null; return null; }
   let kind = null, side = null;
   if (L && R) { kind = 'double'; side = 'B'; }

@@ -4,25 +4,25 @@ import { Body } from './body.js';
 export class Tracker {
   constructor(video) {
     this.video = video; this.people = 1; this.bodies = [new Body(), new Body()];
-    this.facing = 'user'; this.ready = false; this.lastTime = -1; this.cost = 0; this.model = null; this.count = 0;
+    this.facing = 'user'; this.lastTime = -1; this.cost = 0; this.model = null; this.count = 0;
   }
-  async start(onStep = () => {}) {
+  // 開鏡頭並載入「剛好需要」的模型。兩人用輕量模型；任何時候記憶體裡只留一份。
+  async start(people, onStep = () => {}) {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
-    onStep('開啟鏡頭');
-    await this.openCamera();
-    if (!this.lm) {
-      onStep('載入姿勢辨識（第一次約 30 MB）');
-      const V = await import('../vendor/mediapipe/vision_bundle.mjs');
-      this.V = V;
-      this.files = await V.FilesetResolver.forVisionTasks(new URL('../vendor/mediapipe', import.meta.url).href);
-      await this.load('full');
+    if (!this.stream) { onStep('開啟鏡頭'); await this.openCamera(); }
+    if (!this.files) {
+      onStep('載入姿勢辨識（第一次約 25 MB）');
+      this.V = await import('../vendor/mediapipe/vision_bundle.mjs');
+      this.files = await this.V.FilesetResolver.forVisionTasks(new URL('../vendor/mediapipe', import.meta.url).href);
     }
-    this.ready = true;
+    const model = people > 1 || this.slow || this.safe ? 'lite' : 'full';
+    this.bodies.forEach(b => { b.reset(); b.cx = undefined; });
+    if (!this.lm || this.people !== people || this.model !== model) { onStep('準備中'); this.people = people; await this.load(model); }
   }
   async openCamera() {
     this.stop();
     const s = await navigator.mediaDevices.getUserMedia({ audio: false,
-      video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      video: { facingMode: this.facing, width: { ideal: this.safe ? 640 : 960 }, height: { ideal: this.safe ? 360 : 540 }, frameRate: { ideal: 30 } } });
     this.stream = s; this.video.srcObject = s;
     await this.video.play();
   }
@@ -32,25 +32,26 @@ export class Tracker {
     const make = d => this.V.PoseLandmarker.createFromOptions(this.files, {
       baseOptions: { modelAssetPath: new URL(`../models/pose_landmarker_${name}.task`, import.meta.url).href, delegate: d },
       runningMode: 'VIDEO', numPoses: this.people, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    this.lm?.close(); this.lm = null;            // 先放掉舊的，避免同時佔兩份記憶體
     let lm;
-    try { lm = await make('GPU'); } catch { lm = await make('CPU'); }
-    this.lm?.close(); this.lm = lm; this.model = name; this.cost = 0; this.count = 0;
-  }
-  async setPeople(n) {
-    this.bodies.forEach(b => b.reset());
-    if (n !== this.people) { this.people = n; if (this.lm) await this.lm.setOptions({ numPoses: n }); }
+    try { lm = await make('GPU'); } catch (e) {
+      console.warn(e);
+      if (this.people > 1) throw new Error('two');   // CPU 版會把兩人混成一人，不能用
+      lm = await make('CPU');
+    }
+    this.lm = lm; this.model = name; this.cost = 0; this.count = 0; this.lastTime = -1;
   }
   update(now) {
     const v = this.video;
-    if (!this.ready || v.readyState < 2 || v.currentTime === this.lastTime || !this.stream) return;
+    if (!this.lm || v.readyState < 2 || v.currentTime === this.lastTime || !this.stream) return;
     this.lastTime = v.currentTime;
     const t0 = performance.now();
     let r;
     try { r = this.lm.detectForVideo(v, now); } catch (e) { console.warn(e); return; }
     this.cost += (performance.now() - t0 - this.cost) * 0.1;
     // 舊機型跑不動就自動換成輕量模型
-    if (++this.count > 60 && this.model === 'full' && this.cost > 60 && !this.swapping) {
-      this.swapping = true; this.load('lite').catch(console.warn);
+    if (++this.count > 60 && this.model === 'full' && this.cost > 60 && !this.slow) {
+      this.slow = true; this.load('lite').catch(console.warn);
     }
     const mirror = this.facing === 'user';
     const cx = l => { const x = (l[23].x + l[24].x) / 2; return mirror ? 1 - x : x; };

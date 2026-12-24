@@ -31,7 +31,7 @@
   <p id="inapp" class="note" hidden>這裡是 App 內建的瀏覽器，可能打不開鏡頭。請點右上角選單，選「用 Safari 開啟」。</p>
   <nav class="modes">
     <button data-mode="form"><b>練拳</b><span>跟老師打八式太極</span></button>
-    <button data-mode="push"><b>推手</b><span>聽勁、化勁、把對方推出去</span></button>
+    <button data-mode="push"><b>推手</b><span>一推一收，把對方推出圈子</span></button>
     <button data-mode="spar"><b>對打</b><span>出掌、蹬腳、閃化、蓄勁</span></button>
   </nav>
 </section>
@@ -65,8 +65,9 @@
   </div>
   <div id="formHud"><b id="mvName"></b><span id="mvCue"></span><div id="mvBar"></div></div>
   <div id="live"><b></b><small>像不像老師</small></div>
+  <div class="cue" id="cue0"><b></b><span></span></div><div class="cue r" id="cue1"><b></b><span></span></div>
   <div id="big" role="status"><b></b><span></span></div>
-  <div class="tools"><button id="quit">結束</button><button id="flip">換鏡頭</button><button id="snd" aria-pressed="true">聲音開</button><button id="mic" aria-pressed="false" hidden>開麥克風</button><span id="peerMic" hidden>對方開了麥克風</span></div>
+  <div class="tools"><button id="quit">結束</button><button id="skip" hidden>跳過教學</button><button id="flip">換鏡頭</button><button id="snd" aria-pressed="true">聲音開</button><button id="mic" aria-pressed="false" hidden>開麥克風</button><span id="peerMic" hidden>對方開了麥克風</span></div>
 </section>
 
 <section class="screen sheet" id="result">
