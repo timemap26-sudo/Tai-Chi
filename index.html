@@ -10,9 +10,9 @@
 <meta property="og:title" content="太極推手｜站到 iPad 前面，就能過招">
 <meta property="og:description" content="用鏡頭打太極拳、推手、對打。跟電腦練、兩人同一台玩，或輸入房號連線對戰。免安裝，免費。">
 <meta property="og:url" content="https://timemap26-sudo.github.io/Tai-Chi/">
-<meta property="og:image" content="https://timemap26-sudo.github.io/Tai-Chi/share/og.jpg">
+<meta property="og:image" content="https://timemap26-sudo.github.io/Tai-Chi/share/og-2.jpg">
 <meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260">
-<meta property="og:image:alt" content="水墨山水前，黑衣拳者把白衣拳者推飛，兩人還在互相嗆聲">
+<meta property="og:image:alt" content="水墨山水前，黑衣拳者把白衣拳者推飛">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#9fb3ab">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -53,6 +53,7 @@
     </div>
   </div>
   <div id="room" hidden><p>把這個房號告訴對方</p><output id="roomCode"></output><button class="act" id="share">傳邀請連結</button><p id="roomMsg">等對方加入…</p></div>
+  <p class="hint">連上後按「開麥克風」，就能跟對方講話。兩邊都開，才能互相聽到。</p>
   <p id="netMsg" class="note" role="status" hidden></p>
 </section>
 
@@ -65,12 +66,12 @@
   <div id="formHud"><b id="mvName"></b><span id="mvCue"></span><div id="mvBar"></div></div>
   <div id="live"><b></b><small>像不像老師</small></div>
   <div id="big" role="status"><b></b><span></span></div>
-  <div class="tools"><button id="quit">結束</button><button id="flip">換鏡頭</button><button id="snd" aria-pressed="true">聲音開</button><button id="tnt" aria-pressed="true">嗆聲開</button><button id="mic" aria-pressed="false" hidden>開麥克風</button><span id="peerMic" hidden>對方開了麥克風</span></div>
+  <div class="tools"><button id="quit">結束</button><button id="flip">換鏡頭</button><button id="snd" aria-pressed="true">聲音開</button><button id="mic" aria-pressed="false" hidden>開麥克風</button><span id="peerMic" hidden>對方開了麥克風</span></div>
 </section>
 
 <section class="screen sheet" id="result">
   <h2 id="resTitle"></h2><p id="resSub"></p><div id="resBody"></div>
-  <div class="row"><button class="act" id="again">再來一次</button><button class="act ghost" id="toHome">回首頁</button></div>
+  <div class="row"><button class="act" id="again">再來一次</button><button class="act ghost" id="mic2" aria-pressed="false" hidden>開麥克風</button><button class="act ghost" id="toHome">回首頁</button></div>
   <p class="hint" id="handHint">也可以雙手高舉過頭 2 秒，直接再來一次</p>
 </section>
 

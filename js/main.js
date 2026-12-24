@@ -7,7 +7,6 @@ import { AI } from './ai.js';
 import { Form, MOVES } from './form.js';
 import { Net } from './net.js';
 import { Referee } from './referee.js';
-import { Taunts, LINES } from './taunt.js';
 import { unlock, setSound, sfx, say } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -33,7 +32,7 @@ const OPTS = {
   duel: lv => [['跟電腦', '一個人就能玩。', [['初學', { vs: 'ai', level: 'easy' }], ['普通', { vs: 'ai', level: 'normal' }], ['高手', { vs: 'ai', level: 'hard' }]]],
     ['兩人同一台', '左右並排站，中間留一隻手臂的距離，隔空過招。', [['開始', { vs: 'same' }]]],
     ...(lv === 'push' ? [['真人搭手', '兩人側身對鏡頭，真的搭手。App 當裁判，誰的腳先移動就失分。', [['開始', { vs: 'touch' }]]]] : []),
-    ['連線', '兩台 iPad，各在各的地方，可以開麥克風互嗆。', [['開房或加入', { vs: 'net' }]]]],
+    ['連線', '兩台 iPad，各在各的地方，可以開麥克風聊天。', [['開房或加入', { vs: 'net' }]]]],
 };
 function pick(m) {
   mode = m; const h = HOW[m]; $('#pickTitle').textContent = h.title;
@@ -67,25 +66,14 @@ async function camera(people) {
 const mirrorPip = () => $('#pip').classList.toggle('mir', tracker.facing === 'user');
 $('#flip').onclick = async () => { try { await tracker.flip(); } catch { try { await tracker.flip(); } catch {} } mirrorPip(); G?.ref?.rebase(); };
 $('#snd').onclick = () => { snd = !snd; setSound(snd); $('#snd').textContent = snd ? '聲音開' : '聲音關'; $('#snd').setAttribute('aria-pressed', snd); };
-let taunt = true, micOn = false;
-$('#tnt').onclick = () => { taunt = !taunt; $('#tnt').textContent = taunt ? '嗆聲開' : '嗆聲關'; $('#tnt').setAttribute('aria-pressed', taunt); if (!taunt && G?.tt) G.tt.show = [null, null]; };
-function micUi(on) { micOn = on; $('#mic').textContent = on ? '關麥克風' : '開麥克風'; $('#mic').setAttribute('aria-pressed', on); }
-$('#mic').onclick = async () => {
-  const n = net; if (!n) return; const b = $('#mic'); b.disabled = true;
+let micOn = false;
+function micUi(on) { micOn = on; for (const b of [$('#mic'), $('#mic2')]) { b.textContent = on ? '關麥克風' : '開麥克風'; b.setAttribute('aria-pressed', on); } }
+$('#mic').onclick = $('#mic2').onclick = async e => {
+  const n = net; if (!n) return; const b = e.currentTarget; b.disabled = true;
   try { const on = await n.mic(!micOn); if (n === net) micUi(on); if (tracker.stream) tracker.video.play().catch(() => {}); }
   catch (e) { console.warn(e); fail('麥克風打不開', '請允許使用麥克風後再按一次。沒有麥克風也能繼續打。'); }
   finally { b.disabled = false; }
 };
-// i 這位拳者嗆聲。連線時各自負責自己的角色。
-function quip(i, kind) {
-  const g = G; if (!g?.tt || !taunt) return; if (g.vs === 'net' && i === 1) return;
-  const now = performance.now(), n = g.tt.pick(i, kind, now); if (n === null) return;
-  speakLine(i, kind, n); if (g.vs === 'net') net.send({ t: 'say', k: kind, n });
-}
-function speakLine(i, kind, n) {
-  const text = G.tt.put(i, kind, n, performance.now());
-  if (!micOn && !G.peerMic) say(text, i ? 0.7 : 1.25, 1.1, true);   // 開語音通話時只出字，避免回音
-}
 async function lock() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && G) { lock(); if (tracker.stream) tracker.video.play().catch(() => {}); } });
 
@@ -102,15 +90,14 @@ async function launch(c) {
 }
 function newForm(c) {
   $('#mvBar').replaceChildren(...MOVES.map(() => document.createElement('i')));
-  $('#mic').hidden = $('#tnt').hidden = $('#peerMic').hidden = true;
+  $('#mic').hidden = $('#peerMic').hidden = true;
   return { kind: 'form', form: new Form(c.speed), phase: 'wait', t: 0, ok: 0, watch: c.watch, last: -1 };
 }
 const NAMES = { ai: ['你', '電腦'], same: ['左方', '右方'], touch: ['左方', '右方'], net: ['你', '對方'] };
 function newDuel(c) {
   const A = new Fighter(tracker.bodies[0]), B = new Fighter(c.vs === 'same' || c.vs === 'touch' ? tracker.bodies[1] : new Body(), c.vs !== 'net');
   const g = { kind: 'duel', game: c.mode, vs: c.vs, F: [A, B], phase: 'wait', t: 0, ok: 0, round: 1, need: c.mode === 'push' ? 3 : 2, clock: 60, sep: 1.2, lost: 0, tick: 0, flights: [] };
-  if (c.vs !== 'touch') g.tt = new Taunts();
-  g.peerMic = !!net?.peerMic; $('#mic').hidden = c.vs !== 'net'; $('#tnt').hidden = c.vs === 'touch'; $('#peerMic').hidden = !g.peerMic;
+  g.peerMic = !!net?.peerMic; $('#mic').hidden = c.vs !== 'net'; $('#peerMic').hidden = !g.peerMic;
   if (c.vs === 'ai') g.ai = new AI(c.level);
   if (c.vs === 'touch') g.ref = new Referee(tracker);
   [0, 1].forEach(i => { const s = $('#s' + i); s.querySelector('.who span').textContent = NAMES[c.vs][i]; s.querySelector('.pips').replaceChildren(...Array.from({ length: g.need }, () => document.createElement('i'))); s.querySelector('.sub').hidden = c.vs === 'touch'; });
@@ -162,7 +149,6 @@ function award(i, now) {                         // i 得分
   g.F[i].wins++; const who = NAMES[g.vs][i]; const over = g.F[i].wins >= g.need;
   g.winner = i; phase(over ? 'over' : 'point'); g.F[1 - i].down = true; g.flights = [];
   big(over ? '勝' : '得分', over ? `${who}獲勝` : `${who}得一分`); sfx.gong(); say(over ? `${who}獲勝` : `${who}得分`);
-  quip(i, over ? 'win' : 'score'); if (g.vs !== 'net') { if (Math.random() < 0.6) setTimeout(() => { if (G === g) { g.tt && (g.tt.last[1 - i] = g.tt.any = -9e9); quip(1 - i, 'lose'); } }, 1300); } else if (i === 1) { g.tt.last[0] = g.tt.any = -9e9; setTimeout(() => { if (G === g) quip(0, 'lose'); }, 1300); }
   if (g.vs === 'net' && net?.host) net.send({ t: 'pt', w: i, over });
 }
 function nextRound() { G.F.forEach(f => f.resetRound()); G.ai?.reset(); G.ref?.rebase(); G.clock = 60; G.round++; G.flights = []; G.ok = 0; G.F[1].ready = false; }
@@ -176,7 +162,6 @@ function launchAtk(i, atk) {                     // i 出招
   if (i === 0 && g.vs === 'net') net.send({ t: 'atk', kind: atk.kind, side: atk.side, power: atk.power });
 }
 function showHit(i, res, kind) {                 // i 被打
-  if (res.r === 'hit') quip(...(Math.random() < 0.6 ? [1 - i, 'hit'] : [i, 'hurt'])); else if (res.r !== 'peng') quip(i, 'dodge');
   const c = G.pts?.[i]; if (!c) return;
   if (res.r === 'hit') { scene.burst(c.chest.x, c.chest.y, c.chest.s, '181,56,42', 22); scene.shake = kind === 'palm' ? 9 : 16; scene.word(ATK[kind].name, c.head.x + (i ? -0.4 : 0.4) * c.head.s, c.head.y - 0.12 * c.head.s, '#b5382a', 0.85); sfx.hit(); }
   else { pushWord(res.r, i); if (res.r === 'peng') { sfx.guard(); scene.burst(c.hands.x, c.hands.y, c.hands.s * 0.6, '20,30,28', 8); } else { sfx.soft(); scene.burst(c.hands.x, c.hands.y, c.hands.s * 0.7, '44,93,80', 10); } }
@@ -193,7 +178,7 @@ function stepDuel(g, now, dt) {
     g.ok = ok ? g.ok + dt : 0; big(...waitText(g, now));
     const ready = touch ? ok : g.ok > 1;
     if (isNet) { g.ready = ready; if (host && ready && B.ready) { net.send({ t: 'go' }); phase('count'); } } else if (ready) phase('count');
-  } else if (g.phase === 'count') { if (counting()) { phase('live'); if (g.round === 1) quip(g.vs === 'ai' ? 1 : g.vs === 'net' ? 0 : Math.random() < 0.5 ? 0 : 1, 'start'); } }
+  } else if (g.phase === 'count') { if (counting()) phase('live'); }
   else if (g.phase === 'live') {
     if (touch) { const l = g.ref.step(dt, now); A.bal = g.ref.p[0].bal; B.bal = g.ref.p[1].bal; g.lost = tracker.bodies.some(b => now - b.seen > 1500) ? 1 : 0; big('', g.lost ? '看不到兩個人，請回到鏡頭前' : ''); if (l >= 0) { big(); award(1 - l, now); } }
     else {
@@ -212,8 +197,7 @@ function livePush(g, now, dt, host) {
   const [A, B] = g.F;
   g.F.forEach((S, i) => {
     if (!S.local) return; const ev = pushStep(S, g.F[1 - i], now, dt);
-    if (ev) { if (ev === 'hua') quip(i, 'dodge'); else if (ev === 'fa' || ev === 'diu') quip(...(Math.random() < 0.6 ? [1 - i, 'hit'] : [i, 'hurt']));
-      pushWord(ev, i); if (ev === 'hua') sfx.soft(); else if (ev === 'ding') sfx.guard(); else { sfx.hit(); scene.shake = Math.max(scene.shake, 6); } if (g.vs === 'net') net.send({ t: 'ev', k: ev }); }
+    if (ev) { pushWord(ev, i); if (ev === 'hua') sfx.soft(); else if (ev === 'ding') sfx.guard(); else { sfx.hit(); scene.shake = Math.max(scene.shake, 6); } if (g.vs === 'net') net.send({ t: 'ev', k: ev }); }
   });
   if (!host) return;
   const a = A.bal <= 0, b = B.bal <= 0; if (a || b) { const w = a && b ? (Math.random() < 0.5 ? 0 : 1) : a ? 1 : 0; fallFx(1 - w); award(w, now); }
@@ -238,12 +222,11 @@ function drawDuel(g, now, dt) {
   const want = g.game === 'push' ? clamp(reach(A.body) + reach(B.body), 0.62, 1.15) : 1.75;
   g.sep += (want - g.sep) * clamp(dt * 12);
   const c = scene.cam; const az = solo ? (g.game === 'push' ? 0.55 : 0.62) : 0; c.az = lerp(c.az, az, 0.05); c.y = 0.9; c.dist = lerp(c.dist, g.game === 'push' ? (wide ? 3.7 : 4.3) : (wide ? 4.3 : 5.2), 0.05);
-  const pl = (f, i) => { const s = i ? 1 : -1, fall = f.down ? clamp(g.t / 0.5) : 0; return { x: s * (g.sep / 2 + f.back * 0.12 + f.hurt * 0.1 + fall * 0.55), face: i ? 'L' : 'R', tip: f.back * 0.16 - f.tip * 0.18 + fall * 0.65, y: 0 }; };
+  const pl = (f, i) => { const s = i ? 1 : -1, fall = f.down ? clamp(g.t / 0.5) : 0; return { x: s * (g.sep / 2 + f.back * 0.12 + f.hurt * 0.1 + fall * (i || !solo ? 0.55 : 0.15)), face: i ? 'L' : 'R', tip: f.back * 0.16 - f.tip * 0.18 + fall * 0.65, y: 0 }; };
   const pts = [];
   const order = [0, 1].map(i => ({ i, d: scene.proj([pl(g.F[i], i).x, 1, 0]).d })).sort((a, b) => b.d - a.d);
   for (const { i } of order) { const f = g.F[i]; pts[i] = scene.figure('F' + i, f.body.pose, pl(f, i), i ? 'light' : 'dark', { hot: f.hot, heat: f.borrow }); }
   g.pts = pts;
-  if (g.tt) g.tt.show.forEach((q, i) => { if (!q) return; const a = (now - q.at) / 1000; if (a > 2.8) { g.tt.show[i] = null; return; } const h = pts[i].head; scene.bubble(q.text, h.x + (i ? 1 : -1) * 0.1 * h.s, h.y - 0.26 * h.s, i === 0, Math.min(a / 0.18, (2.8 - a) / 0.25)); });
   for (const f of g.flights) scene.bolt(pts[f.from].hands, pts[1 - f.from].chest, clamp(f.age * 1000 / FLIGHT), f.atk.kind);
 }
 function hud(g) {
@@ -257,7 +240,7 @@ function hud(g) {
 }
 
 /* ---------- 結果 ---------- */
-function finish(title, sub, body = []) { G = null; raise = 0; $('#resTitle').textContent = title; $('#resSub').textContent = sub; $('#resBody').replaceChildren(...body); $('#handHint').hidden = cfg.vs === 'net' || !tracker.stream; $('#again').hidden = false; show('result'); }
+function finish(title, sub, body = []) { G = null; raise = 0; $('#resTitle').textContent = title; $('#resSub').textContent = sub; $('#resBody').replaceChildren(...body); $('#handHint').hidden = cfg.vs === 'net' || !tracker.stream; $('#again').hidden = false; $('#mic2').hidden = cfg.vs !== 'net' || !net; show('result'); }
 function formResult(sc) {
   const ok = sc.filter(Boolean), avg = k => ok.length ? Math.round(ok.reduce((a, s) => a + s[k], 0) / ok.length) : 0, a = avg('shape'), b = avg('smooth'), total = Math.round(a * 0.75 + b * 0.25);
   let best = 0; try { best = +localStorage.getItem('taiji-best') || 0; if (total > best) localStorage.setItem('taiji-best', total); } catch {}
@@ -286,11 +269,10 @@ function makeNet() {
       if (d.t === 's') net.apply(d, B);
       else if (d.t === 'go' && !net.host && g.phase === 'wait') phase('count');
       else if (d.t === 'pt' && !net.host) { const w = d.w === 0 ? 1 : 0; if (g.phase === 'count') g.phase = 'live'; if (g.phase === 'live') { fallFx(1 - w); award(w); } }
-      else if (d.t === 'say') { if (taunt && Object.hasOwn(LINES, d.k) && Number.isInteger(d.n) && LINES[d.k][d.n]) speakLine(1, d.k, d.n); }
       else if (d.t === 'atk' && g.phase === 'live' && Object.hasOwn(ATK, d.kind)) launchAtk(1, { kind: d.kind, side: ['L','R','B'].includes(d.side) ? d.side : 'B', power: clamp(+d.power || 1, 0.3, 1.6) });
       else if (d.t === 'res' && Object.hasOwn(ATK, d.kind) && ['hit','hua','jie','peng'].includes(d.r)) showHit(1, d, d.kind);
       else if (d.t === 'ev' && Object.hasOwn(WORD, d.k)) { pushWord(d.k, 1); d.k === 'hua' ? sfx.soft() : sfx.hit(); } },
-    end: msg => { net = null; micUi(false); if (document.body.dataset.screen === 'result') { cfg = { ...cfg }; $('#resSub').textContent += `。${msg}`; $('#again').hidden = true; return; } G = null; big(); lobby(msg); },
+    end: msg => { net = null; micUi(false); if (document.body.dataset.screen === 'result') { cfg = { ...cfg }; $('#resSub').textContent += `。${msg}`; $('#again').hidden = $('#mic2').hidden = true; return; } G = null; big(); lobby(msg); },
   });
 }
 $('#mk').onclick = async () => {

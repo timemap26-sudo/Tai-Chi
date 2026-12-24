@@ -28,7 +28,7 @@ export const sfx = {
   guard: () => { tone(320, 0.12, 0.35, 'triangle', 170); noise(0.07, 0.25, 1500, 600); },
   bell: () => { [660, 990, 1320].forEach((f, i) => tone(f, 1.4, 0.12 / (i + 1), 'sine', f, i * 0.02)); },
 };
-export function say(text, pitch = 1, rate = 0.9, queue = false) {
+export function say(text) {
   if (!on || !('speechSynthesis' in window)) return;
-  if (!queue) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-TW'; u.rate = rate; u.pitch = pitch; speechSynthesis.speak(u);
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-TW'; u.rate = 0.9; speechSynthesis.speak(u);
 }
