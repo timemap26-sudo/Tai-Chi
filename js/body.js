@@ -22,11 +22,11 @@ export class Body {
   constructor() { this.reset(); }
   reset() {
     this.pose = REST.slice();
-    this.filt = Array.from({ length: NJ * 3 }, (_, i) => i % 3 === 2 ? new OneEuro(1.4, 1.6) : new OneEuro(2.2, 2.6));
+    this.filt = Array.from({ length: NJ * 3 }, (_, i) => i % 3 === 2 ? new OneEuro(1.2, 1.0) : new OneEuro(2.2, 2.6));
     this.scale = null; this.seen = 0; this.t = 0; this.hist = [];
-    this.lo = 0.18; this.hi = 0.78;
+    this.lo = 0.18; this.hi = 0.88;
     this.f = { eL: 0.3, eR: 0.3, e: 0.3, vL: 0, vR: 0, v: 0, yaw: 0, yawV: 0, sway: 0, up: false, guard: false,
-      sink: 0, speed: 0, liftL: 0, liftR: 0, moved: 0 };
+      sink: 0, speed: 0, liftL: 0, liftR: 0, moved: 0, drop: 0, push: 0, turn: 0, held: false };
     this.prev = null; this.legs = false; this.image = null;
   }
 
@@ -66,10 +66,12 @@ export class Body {
     const p = this.pose, f = this.f;
     const sy = (g(p, J.shL, 1) + g(p, J.shR, 1)) / 2, sx = (g(p, J.shL, 0) + g(p, J.shR, 0)) / 2;
     const raw = (w, s) => (g(p, w, 2) - g(p, s, 2)) / 0.5;
-    const rL = raw(J.wrL, J.shL), rR = raw(J.wrR, J.shR);
+    // 手腕、手掌、手肘一起看：真的伸手三者會同時往前，單點的深度雜訊會被平均掉
+    const arm = (w, h, el, s) => raw(w, s) * 0.4 + (raw(h, s) - 0.06) * 0.25 + (raw(el, s) * 1.35 + 0.22) * 0.35;
+    const rL = arm(J.wrL, J.haL, J.elL, J.shL), rR = arm(J.wrR, J.haR, J.elR, J.shR);
     if (adapt) {                                 // 依每個人實際能伸多遠自動校正
       const m = Math.max(rL, rR);
-      this.hi = m > this.hi ? lerp(this.hi, Math.min(m, 1.05), 0.12) : lerp(this.hi, 0.62, 0.02 * dt);
+      this.hi = m > this.hi ? lerp(this.hi, Math.min(m, 1.05), 0.12) : lerp(this.hi, 0.7, 0.02 * dt);
     }
     const n = r => clamp((r - this.lo) / (this.hi - this.lo));
     const eL = n(rL), eR = n(rR);
@@ -89,19 +91,28 @@ export class Body {
     f.up = hy(J.wrL) > 0.08 && hy(J.wrR) > 0.08;
     f.overhead = hy(J.wrL) > sy + 0.25 && hy(J.wrR) > sy + 0.25;
     const near = j => Math.abs(g(p, j, 0) - sx) < 0.17 && hy(j) > sy - 0.08 && hy(j) < sy + 0.32;
-    f.guard = near(J.wrL) && near(J.wrR) && f.e < 0.72;
+    f.guard = near(J.wrL) && near(J.wrR) && f.e < 0.8;
     const lift = hy(J.anL) - hy(J.anR);
     f.liftL = this.legs ? Math.max(0, lift) : 0; f.liftR = this.legs ? Math.max(0, -lift) : 0;
     const low = Math.min(hy(J.anL), hy(J.anR));
     f.sink = this.legs ? clamp((0.79 + low) / 0.2) : 0.3;   // 髖到踝越短 = 坐得越低
-    this.hist.push({ t, yaw, sway: f.sway, eL, eR, guard: f.guard });
+    this.hist.push({ t, yaw, sway: f.sway, eL, eR, guard: f.guard, up: f.up, yL: hy(J.wrL), yR: hy(J.wrR) });
     while (this.hist.length > 2 && t - this.hist[0].t > 800) this.hist.shift();
+    // 剛把手收回來的幅度：聽到提示就先收，也算化勁
+    f.drop = Math.max(f.drop - dt * 0.5, Math.max(...this.hist.map(q => (q.eL + q.eR) / 2)) - f.e);
+    if (f.v > 0.4) f.drop = 0;
     let y0 = 9, y1 = -9, s0 = 9, s1 = -9;
     for (const q of this.hist) { y0 = Math.min(y0, q.yaw); y1 = Math.max(y1, q.yaw); s0 = Math.min(s0, q.sway); s1 = Math.max(s1, q.sway); }
     f.moved = Math.max((y1 - y0) / 0.5, (s1 - s0) / 0.42);   // 近 0.8 秒的轉腰／側移量，≥1 視為有效閃化
+    f.turn = y1 - y0;
+    // 真的在推：雙手已抬穩 0.4 秒、兩手一起往前、而且推出一段距離。雜訊和抬手都不算。
+    f.held = f.up && t - this.hist[0].t > 350 && this.hist.every(q => q.up || t - q.t > 600);
+    const rise = Math.min(eL - this.minE('L', t, 800), eR - this.minE('R', t, 800));
+    f.push = f.held && rise > 0.3 && f.vL > 0.3 && f.vR > 0.3 && f.v > 0.65 ? f.v - 0.45 : 0;
     this.prev = p;
   }
 
   minE(hand, t, ms) { let m = 1; for (const q of this.hist) if (t - q.t < ms) m = Math.min(m, hand === 'L' ? q.eL : q.eR); return m; }
+  rose(hand, t) { let a = 9, b = -9; for (const q of this.hist) if (t - q.t < 650) { a = Math.min(a, q['y' + hand]); b = Math.max(b, q['y' + hand]); } return b - a; }
   guardSince(t) { let s = null; for (let i = this.hist.length - 1; i >= 0 && this.hist[i].guard; i--) s = this.hist[i].t; return s === null ? Infinity : t - s; }
 }

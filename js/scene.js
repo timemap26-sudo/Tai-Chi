@@ -14,7 +14,7 @@ export class Scene {
     this.resize();
   }
   resize() {
-    const r = Math.min(devicePixelRatio || 1, 2);
+    const r = Math.min(devicePixelRatio || 1, this.maxRatio || 2);
     const w = this.cv.clientWidth || innerWidth, h = this.cv.clientHeight || innerHeight;
     if (w === this.w && h === this.h && r === this.r) return;
     this.w = w; this.h = h; this.r = r;

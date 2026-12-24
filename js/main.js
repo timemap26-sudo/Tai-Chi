@@ -24,12 +24,12 @@ function big(a = '', b = '') { const e = $('#big'); e.classList.toggle('on', !!(
 
 const HOW = {
   form: { title: '練拳', dl: [['跟', '老師面對你，像照鏡子一樣跟著做。'], ['慢', '動作要連綿不斷，忽快忽慢會扣分。'], ['看', '哪隻手變成紅色，就是那隻手還不夠像。']], p: '全套八式，一分半到兩分鐘。動作為了讓鏡頭看清楚，改成正面簡化版。' },
-  push: { title: '推手', dl: [['化', '對方推來，雙手往回收或轉腰，把力卸掉。'], ['發', '化掉之後，趁對方前傾，雙手往前推。'], ['頂', '兩邊同時硬推，都會失去重心。'], ['丟', '雙手不要放下來，手一掉就中門大開。']], p: '重心條推到底就失一分，先得三分獲勝。膝蓋彎低一點，站得更穩。' },
+  push: { title: '推手', dl: [['推', '雙手往前推，對方就會往圈外退。'], ['收', '對方推來時，雙手縮回胸前，力就落空。'], ['再推', '對方落空會站不穩，馬上推回去最有效。']], p: '把對方推出圈子得一分，先得三分獲勝。雙手一直抬在胸前。兩個人同時硬推，兩邊都會站不穩。' },
   spar: { title: '對打', dl: [['掌', '單手快速往前推。雙手一起推是「按」，力道更大。'], ['蹬', '抬高一隻腳。'], ['化', '勁飛過來時轉腰或側身，完全閃掉。'], ['掤', '雙手抬高，合在臉前擋住。抓準時機才抬手，還能借力。'], ['蓄', '出招之間慢慢移動雙手，蓄滿內勁再打更重。']], p: '每回合 60 秒，三回合兩勝。只打螢幕裡的對手，千萬不要碰到旁邊的人。' },
 };
 const OPTS = {
   form: [['跟老師練', '站到鏡頭前，邊打邊評分。', [['慢', { speed: 0.8 }], ['正常', { speed: 1 }]]], ['先看一遍', '不開鏡頭，看老師示範。', [['看示範', { speed: 1, watch: true }]]]],
-  duel: lv => [['跟電腦', '一個人就能玩。', [['初學', { vs: 'ai', level: 'easy' }], ['普通', { vs: 'ai', level: 'normal' }], ['高手', { vs: 'ai', level: 'hard' }]]],
+  duel: lv => [...(lv === 'push' ? [['第一次玩', '一步一步帶你做，約一分鐘。', [['教我玩', { vs: 'ai', level: 'easy', tut: true }]]]] : []), ['跟電腦', '一個人就能玩。', [['初學', { vs: 'ai', level: 'easy' }], ['普通', { vs: 'ai', level: 'normal' }], ['高手', { vs: 'ai', level: 'hard' }]]],
     ['兩人同一台', '左右並排站，中間留一隻手臂的距離，隔空過招。', [['開始', { vs: 'same' }]]],
     ...(lv === 'push' ? [['真人搭手', '兩人側身對鏡頭，真的搭手。App 當裁判，誰的腳先移動就失分。', [['開始', { vs: 'touch' }]]]] : []),
     ['連線', '兩台 iPad，各在各的地方，可以開麥克風聊天。', [['開房或加入', { vs: 'net' }]]]],
@@ -51,15 +51,18 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { unlock
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { dropNet(); show(b.dataset.go); });
 
 /* ---------- 鏡頭 ---------- */
+// 載入期間留記號：若頁面被系統關掉重開，記號還在，下次就改用省資源模式
+function mark(on) { try { on ? localStorage.setItem('taiji-loading', '1') : localStorage.removeItem('taiji-loading'); } catch {} }
+addEventListener('pagehide', () => mark(false));
+try { if (localStorage.getItem('taiji-loading')) { localStorage.setItem('taiji-safe', '1'); mark(false); } tracker.safe = localStorage.getItem('taiji-safe') === '1'; if (tracker.safe) scene.maxRatio = 1; } catch {}
 async function camera(people) {
   const L = $('#loading'); L.hidden = false; const msg = t => { L.querySelector('p').textContent = t; };
   try {
-    if (!tracker.ready || !tracker.stream) await tracker.start(msg);
-    msg('準備中'); await tracker.setPeople(people); return true;
+    mark(true); await tracker.start(people, msg); clearTimeout(camera.t); camera.t = setTimeout(() => mark(false), 12000); return true;
   } catch (e) {
-    console.warn(e); tracker.stop();
+    console.warn(e); tracker.stop(); mark(false);
     const m = { NotAllowedError: ['需要鏡頭才能玩', '請允許使用鏡頭。若剛才按了不允許：到「設定」→「App」→「Safari」→「相機」改成「允許」，再重新整理。'], NotFoundError: ['找不到鏡頭', '這台裝置沒有可用的鏡頭。'], NotReadableError: ['鏡頭正在使用中', '請先關掉其他用到鏡頭的 App，再試一次。'] }[e.name]
-      || (e.message === 'nocam' ? ['這個瀏覽器打不開鏡頭', '請用 Safari 開啟這個網頁。'] : ['載入失敗', '姿勢辨識沒有載入成功，請檢查網路後再試一次。']);
+      || (e.message === 'nocam' ? ['這個瀏覽器打不開鏡頭', '請用 Safari 開啟這個網頁。'] : e.message === 'two' ? ['這台裝置沒辦法同時看兩個人', '可以改用「連線」，兩個人各用一台。'] : ['載入失敗', '姿勢辨識沒有載入成功，請檢查網路後再試一次。']);
     fail(...m); return false;
   } finally { L.hidden = true; }
 }
@@ -90,7 +93,7 @@ async function launch(c) {
 }
 function newForm(c) {
   $('#mvBar').replaceChildren(...MOVES.map(() => document.createElement('i')));
-  $('#mic').hidden = $('#peerMic').hidden = true;
+  $('#mic').hidden = $('#peerMic').hidden = $('#skip').hidden = true; cues();
   return { kind: 'form', form: new Form(c.speed), phase: 'wait', t: 0, ok: 0, watch: c.watch, last: -1 };
 }
 const NAMES = { ai: ['你', '電腦'], same: ['左方', '右方'], touch: ['左方', '右方'], net: ['你', '對方'] };
@@ -100,14 +103,16 @@ function newDuel(c) {
   g.peerMic = !!net?.peerMic; $('#mic').hidden = c.vs !== 'net'; $('#peerMic').hidden = !g.peerMic;
   if (c.vs === 'ai') g.ai = new AI(c.level);
   if (c.vs === 'touch') g.ref = new Referee(tracker);
-  [0, 1].forEach(i => { const s = $('#s' + i); s.querySelector('.who span').textContent = NAMES[c.vs][i]; s.querySelector('.pips').replaceChildren(...Array.from({ length: g.need }, () => document.createElement('i'))); s.querySelector('.sub').hidden = c.vs === 'touch'; });
-  $('#midNote').textContent = c.vs === 'touch' ? '定步推手' : c.mode === 'push' ? '重心' : '體力';
+  [0, 1].forEach(i => { const s = $('#s' + i); s.querySelector('.who span').textContent = NAMES[c.vs][i]; s.querySelector('.pips').replaceChildren(...Array.from({ length: g.need }, () => document.createElement('i'))); s.querySelector('.sub').hidden = c.mode === 'push'; });
+  $('#midNote').textContent = c.vs === 'touch' ? '定步推手' : c.mode === 'push' ? '推出圈得分' : '體力';
+  if (c.tut) { g.tut = { step: 0, n: 0, t: 0 }; g.ai.script = 'still'; }
+  $('#skip').hidden = !c.tut;
   return g;
 }
 
 /* ---------- 流程 ---------- */
 const COUNT = ['三', '二', '一'];
-function phase(p) { G.phase = p; G.t = 0; G.said = null; }
+function phase(p) { cues(); G.phase = p; G.t = 0; G.said = null; }
 function isIn(b, now) { const m = b.image; return now - b.seen < 500 && (!m || [11, 12, 15, 16, 23, 24].every(i => (m[i].visibility ?? 1) > 0.4 && m[i].y > -0.05 && m[i].y < 1.08)); }
 function waitText(g, now) {
   if (g.vs === 'touch') return ['搭手', '兩人側身面對面，從頭到腳都要入鏡，站定不動'];
@@ -138,7 +143,7 @@ function stepForm(g, now, dt) {
   }
 }
 function drawForm(g, now) {
-  scene.cam.az = lerp(scene.cam.az, 0, 0.08); scene.cam.dist = lerp(scene.cam.dist, 4.1, 0.05); scene.cam.y = 0.92;
+  scene.cam.x = 0; scene.cam.az = lerp(scene.cam.az, 0, 0.08); scene.cam.dist = lerp(scene.cam.dist, 4.1, 0.05); scene.cam.y = 0.92;
   const wide = scene.w > scene.h, x = g.watch ? 0 : wide ? 0.82 : 0.6;
   scene.figure('T', g.form.pose, { x: -x, face: 'M' }, 'light');
   if (!g.watch) { const a = g.form.arm; scene.figure('U', tracker.bodies[0].pose, { x, face: 'M' }, 'dark', { bad: g.phase === 'live' ? [a[0] < 0.4, a[1] < 0.4] : null, alpha: now - tracker.bodies[0].seen < 1000 ? 1 : 0.35 }); }
@@ -154,7 +159,7 @@ function award(i, now) {                         // i 得分
 function nextRound() { G.F.forEach(f => f.resetRound()); G.ai?.reset(); G.ref?.rebase(); G.clock = 60; G.round++; G.flights = []; G.ok = 0; G.F[1].ready = false; }
 function pushWord(k, i) {
   const c = G.pts?.[i]; if (!c) return; const col = k === 'hua' || k === 'jie' ? '#2c5d50' : k === 'peng' ? '#1c2624' : '#b5382a';
-  scene.word(WORD[k], c.head.x + (i ? -0.4 : 0.4) * c.head.s, c.head.y - 0.12 * c.head.s, col, 0.8);
+  scene.word(WORD[k], c.head.x + (i ? 0.3 : -0.1) * c.head.s, c.head.y - 0.3 * c.head.s, col, 0.55);
 }
 function launchAtk(i, atk) {                     // i 出招
   const g = G; g.flights.push({ from: i, atk, age: 0 }); sfx.whoosh();
@@ -183,7 +188,7 @@ function stepDuel(g, now, dt) {
     if (touch) { const l = g.ref.step(dt, now); A.bal = g.ref.p[0].bal; B.bal = g.ref.p[1].bal; g.lost = tracker.bodies.some(b => now - b.seen > 1500) ? 1 : 0; big('', g.lost ? '看不到兩個人，請回到鏡頭前' : ''); if (l >= 0) { big(); award(1 - l, now); } }
     else {
       const gone = (g.vs === 'same' ? tracker.bodies : [tracker.bodies[0]]).some(b => now - b.seen > 1200);
-      if (gone) big('', '看不到你了，請回到鏡頭前'); else big();
+      if (gone) { big('', '看不到你了，請回到鏡頭前'); cues(); } else big();
       if (!gone || isNet) g.game === 'push' ? livePush(g, now, dt, host) : liveSpar(g, now, dt, host);
     }
   } else if (g.phase === 'point') {
@@ -193,12 +198,46 @@ function stepDuel(g, now, dt) {
   for (const f of g.F) { f.hurt = Math.max(0, f.hurt - dt * 2.5); if (f.local && f.hotT) { f.hotT -= dt; if (f.hotT <= 0) { f.hot = null; f.hotT = 0; } } }
   if (isNet && (g.tick += dt) > 0.045) { g.tick = 0; net.send && net.state(A, g.phase === 'wait' && !!g.ready); if (performance.now() - net.last > 9000) net.fail('對方斷線了。'); }
 }
+/* ---------- 推手提示與教學 ---------- */
+function cues(a = null, b = null) { [a, b].forEach((q, i) => { const e = $('#cue' + i); e.className = `cue${i ? ' r' : ''}${q ? ' on ' + (q[0] || '') : ''}`; const [w, t] = q ? [q[1], q[2]] : ['', '']; if (e.firstElementChild.textContent !== w) e.firstElementChild.textContent = w; if (e.lastElementChild.textContent !== t) e.lastElementChild.textContent = t; e.lastElementChild.hidden = !t; }); }
+const PULL = ['pull', '收！', '雙手縮回胸前'], GO = ['go', '推！', '雙手往前推'];
+function coach(g, i, now) {                      // 現在該做什麼：一次只說一件事
+  const S = g.F[i], O = g.F[1 - i], ai = i === 0 && g.ai;
+  if (!S.f.up) return ['', '', '雙手抬到胸前'];
+  const threat = ai ? ai.st === 'wind' || ai.st === 'push' : O.f.up && O.f.v > 0.5 && S.f.v < 0.5;
+  if (threat) S.cueT = { q: PULL, t: now }; else if (S.borrow > 0.25) S.cueT = { q: GO, t: now };
+  if (S.cueT && now - S.cueT.t < 450) return S.cueT.q;
+  return ['', '', '往前推，或等對方推過來'];
+}
+const TUT = [
+  { say: '第一步，雙手往前推，把白衣推退', cue: GO, script: 'still', need: 2 },
+  { say: '第二步，白衣推過來時，雙手縮回胸前', script: 'attack', need: 2 },
+  { say: '第三步，先收，等他落空，馬上推回去', script: 'attack', need: 2 },
+];
+function stepTut(g, ev, dt, now) {
+  const T = g.tut, s = TUT[T.step], [A, B] = g.F; T.t += dt;
+  if (T.done) { cues(); big('學會了', '接下來是正式比賽'); if ((T.done += dt) > 2.6) endTut(); return; }
+  if (!T.said) { T.said = true; g.ai.script = s.script; g.ai.go('circle'); g.ai.next = 1.6; say(s.say); }
+  A.bal = Math.max(A.bal, 0.45); B.bal = Math.max(B.bal, 0.3); A.down = B.down = false;
+  const pushed = ev.B === 'fa' || ev.B === 'diu' || ev.B === 'ding';
+  if (T.step === 0) { if (ev.B === 'fa' || ev.B === 'diu') T.n++; }
+  else if (ev.A === 'hua') { if (T.step === 1) T.n++; else T.hua = now; }
+  if (T.step === 2 && pushed && now - (T.hua ?? -9e9) < 3500) { T.n++; T.hua = null; }
+  const c = coach(g, 0, now); let q = !A.f.up ? c : T.step === 0 ? GO : T.step === 2 && T.hua && now - T.hua < 3500 && g.ai.st !== 'push' ? GO : c[1] ? c : ['', '', '等白衣推過來…'];
+  cues(q, ['', `${T.step + 1}／3`, `${s.say.split('，').slice(1).join('，')}（${Math.min(T.n, s.need)}/${s.need}）`]);
+  if (T.n >= s.need) { sfx.bell(); T.n = 0; T.said = false; T.hua = null; A.bal = B.bal = 1; if (++T.step >= TUT.length) { T.done = 0.01; g.ai.script = 'still'; say('學會了，接下來是正式比賽'); } }
+}
+function endTut() { const g = G; if (!g?.tut) return; g.tut = null; cfg = { ...cfg, tut: false }; $('#skip').hidden = true; g.F.forEach(f => { f.resetRound(); f.wins = 0; }); g.ai.script = null; g.ai.reset(); g.ok = 0; big(); cues(); phase('count'); }
+$('#skip').onclick = endTut;
 function livePush(g, now, dt, host) {
+  const got = {};
   const [A, B] = g.F;
   g.F.forEach((S, i) => {
     if (!S.local) return; const ev = pushStep(S, g.F[1 - i], now, dt);
-    if (ev) { pushWord(ev, i); if (ev === 'hua') sfx.soft(); else if (ev === 'ding') sfx.guard(); else { sfx.hit(); scene.shake = Math.max(scene.shake, 6); } if (g.vs === 'net') net.send({ t: 'ev', k: ev }); }
+    if (ev) { got[i ? 'B' : 'A'] = ev; pushWord(ev, i); if (ev === 'hua') sfx.soft(); else if (ev === 'ding') sfx.guard(); else { sfx.hit(); scene.shake = Math.max(scene.shake, 6); } if (g.vs === 'net') net.send({ t: 'ev', k: ev }); }
   });
+  if (g.tut) { stepTut(g, got, dt, now); return; }
+  cues(coach(g, 0, now), g.vs === 'same' ? coach(g, 1, now) : null);
   if (!host) return;
   const a = A.bal <= 0, b = B.bal <= 0; if (a || b) { const w = a && b ? (Math.random() < 0.5 ? 0 : 1) : a ? 1 : 0; fallFx(1 - w); award(w, now); }
 }
@@ -221,8 +260,11 @@ function drawDuel(g, now, dt) {
   const reach = b => { const p = b.pose; return clamp((p[J.haL*3+2] + p[J.haR*3+2]) / 2, 0.18, 0.62); };
   const want = g.game === 'push' ? clamp(reach(A.body) + reach(B.body), 0.62, 1.15) : 1.75;
   g.sep += (want - g.sep) * clamp(dt * 12);
-  const c = scene.cam; const az = solo ? (g.game === 'push' ? 0.55 : 0.62) : 0; c.az = lerp(c.az, az, 0.05); c.y = 0.9; c.dist = lerp(c.dist, g.game === 'push' ? (wide ? 3.7 : 4.3) : (wide ? 4.3 : 5.2), 0.05);
-  const pl = (f, i) => { const s = i ? 1 : -1, fall = f.down ? clamp(g.t / 0.5) : 0; return { x: s * (g.sep / 2 + f.back * 0.12 + f.hurt * 0.1 + fall * (i || !solo ? 0.55 : 0.15)), face: i ? 'L' : 'R', tip: f.back * 0.16 - f.tip * 0.18 + fall * 0.65, y: 0 }; };
+  // 推手：站得越不穩，兩人就越往那一側的圈外移動
+  const goal = g.game === 'push' && g.vs !== 'demo' ? (g.phase === 'point' || g.phase === 'over' ? (g.winner ? -1.25 : 1.25) : (A.bal - B.bal) * 1.1) : 0;
+  g.shift = lerp(g.shift || 0, goal, clamp(dt * 5));
+  const c = scene.cam; c.x = lerp(c.x, g.shift * 0.55, 0.12); const az = solo ? (g.game === 'push' ? 0.55 : 0.62) : 0; c.az = lerp(c.az, az, 0.05); c.y = 0.9; c.dist = lerp(c.dist, g.game === 'push' ? (wide ? 4.1 : 5) : (wide ? 4.3 : 5.2), 0.05);
+  const pl = (f, i) => { const s = i ? 1 : -1, fall = f.down ? clamp(g.t / 0.5) : 0; return { x: g.shift + s * (g.sep / 2 + f.back * 0.12 + f.hurt * 0.1 + fall * (i || !solo ? 0.55 : 0.15)), face: i ? 'L' : 'R', tip: f.back * 0.16 - f.tip * 0.18 + fall * 0.65, y: 0 }; };
   const pts = [];
   const order = [0, 1].map(i => ({ i, d: scene.proj([pl(g.F[i], i).x, 1, 0]).d })).sort((a, b) => b.d - a.d);
   for (const { i } of order) { const f = g.F[i]; pts[i] = scene.figure('F' + i, f.body.pose, pl(f, i), i ? 'light' : 'dark', { hot: f.hot, heat: f.borrow }); }
@@ -253,7 +295,7 @@ $('#again').onclick = () => { unlock(); again(); };
 function again() { if (cfg.vs === 'net') { if (!net || net.dead) return lobby(); net.send({ t: 'again' }); } launch(cfg); }
 $('#toHome').onclick = () => { quit('home'); };
 $('#quit').onclick = () => quit('home');
-function quit(to) { G = null; document.body.classList.remove('video'); dropNet(); tracker.stop(); try { wake?.release(); } catch {} speechSynthesis?.cancel(); big(); if (to === 'pick') { document.body.classList.remove('isform'); newDemo(); } show(to); }
+function quit(to) { G = null; cues(); document.body.classList.remove('video'); dropNet(); tracker.stop(); try { wake?.release(); } catch {} speechSynthesis?.cancel(); big(); if (to === 'pick') { document.body.classList.remove('isform'); newDemo(); } show(to); }
 
 /* ---------- 連線 ---------- */
 function dropNet() { net?.close(); net = null; micUi(false); }

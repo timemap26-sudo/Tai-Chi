@@ -1,7 +1,7 @@
 // WebRTC 點對點連線（PeerJS）。只傳骨架座標與分數，不傳影像。
 import { NJ, clamp } from './rig.js';
 const PREFIX = 'taiji-tuishou-v1-';
-const FKEYS = ['eL','eR','e','vL','vR','v','yaw','yawV','sway','sink','speed','moved'];
+const FKEYS = ['eL','eR','e','vL','vR','v','yaw','yawV','sway','sink','speed','moved','drop','push','turn'];
 const num = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d;
 
 function options() {                          // 測試用：?peer=埠號 → 本機信令伺服器
