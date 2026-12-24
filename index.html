@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>太極推手｜用 iPad 鏡頭打太極</title>
+<meta name="description" content="站到 iPad 前面就能打太極拳、推手、對打。可以跟電腦練、兩人同一台玩，或連線對戰。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="太極推手｜站到 iPad 前面，就能過招">
+<meta property="og:description" content="用鏡頭打太極拳、推手、對打。跟電腦練、兩人同一台玩，或輸入房號連線對戰。免安裝，免費。">
+<meta property="og:url" content="https://timemap26-sudo.github.io/Tai-Chi/">
+<meta property="og:image" content="https://timemap26-sudo.github.io/Tai-Chi/share/og.jpg">
+<meta property="og:image:width" content="2400"><meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="水墨山水前，黑衣拳者把白衣拳者推飛，兩人還在互相嗆聲">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#9fb3ab">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="太極推手">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="home">
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="pip"><video id="cam" playsinline muted autoplay></video><canvas id="dots" aria-hidden="true"></canvas></div>
+
+<section class="screen" id="home">
+  <header><h1>太極推手</h1><p>站到 iPad 前面，用鏡頭過招</p></header>
+  <p id="inapp" class="note" hidden>這裡是 App 內建的瀏覽器，可能打不開鏡頭。請點右上角選單，選「用 Safari 開啟」。</p>
+  <nav class="modes">
+    <button data-mode="form"><b>練拳</b><span>跟老師打八式太極</span></button>
+    <button data-mode="push"><b>推手</b><span>聽勁、化勁、把對方推出去</span></button>
+    <button data-mode="spar"><b>對打</b><span>出掌、蹬腳、閃化、蓄勁</span></button>
+  </nav>
+</section>
+
+<section class="screen sheet" id="pick">
+  <button class="back" data-go="home">返回</button>
+  <h2 id="pickTitle"></h2>
+  <div id="howto"></div>
+  <div id="choices"></div>
+</section>
+
+<section class="screen sheet" id="online">
+  <button class="back" data-go="pick">返回</button>
+  <h2>連線對戰</h2>
+  <div id="lobby">
+    <div class="two">
+      <div><h3>我來開房</h3><p>開好後，把房號告訴對方。</p><button class="act" id="mk">開房間</button></div>
+      <form id="joinForm"><h3>我有房號</h3><p>輸入對方的五位數房號。</p><div class="row"><input id="code" aria-label="房號" inputmode="numeric" autocomplete="off" maxlength="5" pattern="[0-9]{5}" placeholder="12345" required><button class="act">加入</button></div></form>
+    </div>
+  </div>
+  <div id="room" hidden><p>把這個房號告訴對方</p><output id="roomCode"></output><button class="act" id="share">傳邀請連結</button><p id="roomMsg">等對方加入…</p></div>
+  <p id="netMsg" class="note" role="status" hidden></p>
+</section>
+
+<section class="screen" id="play">
+  <div class="hud" id="hud">
+    <div class="side" id="s0"><div class="who"><span></span><i class="pips"></i></div><div class="bar main"><i></i></div><div class="bar sub"><i></i></div></div>
+    <div class="mid"><b id="clock"></b><small id="midNote"></small></div>
+    <div class="side r" id="s1"><div class="who"><span></span><i class="pips"></i></div><div class="bar main"><i></i></div><div class="bar sub"><i></i></div></div>
+  </div>
+  <div id="formHud"><b id="mvName"></b><span id="mvCue"></span><div id="mvBar"></div></div>
+  <div id="live"><b></b><small>像不像老師</small></div>
+  <div id="big" role="status"><b></b><span></span></div>
+  <div class="tools"><button id="quit">結束</button><button id="flip">換鏡頭</button><button id="snd" aria-pressed="true">聲音開</button><button id="tnt" aria-pressed="true">嗆聲開</button><button id="mic" aria-pressed="false" hidden>開麥克風</button><span id="peerMic" hidden>對方開了麥克風</span></div>
+</section>
+
+<section class="screen sheet" id="result">
+  <h2 id="resTitle"></h2><p id="resSub"></p><div id="resBody"></div>
+  <div class="row"><button class="act" id="again">再來一次</button><button class="act ghost" id="toHome">回首頁</button></div>
+  <p class="hint" id="handHint">也可以雙手高舉過頭 2 秒，直接再來一次</p>
+</section>
+
+<div id="loading" hidden role="status"><div class="taiji"></div><p></p></div>
+<div id="err" hidden role="alertdialog" aria-labelledby="errT"><div><h2 id="errT"></h2><p></p><button class="act">知道了</button></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

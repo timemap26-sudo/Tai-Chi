@@ -1,0 +1,1 @@
+{"name":"太極推手","short_name":"太極推手","description":"用 iPad 鏡頭打太極拳、推手、對打","start_url":"./","scope":"./","display":"standalone","background_color":"#cfd8d2","theme_color":"#9fb3ab","lang":"zh-Hant","icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
